@@ -72,6 +72,10 @@ self-hosted API keys; browser login tokens are not supported. Tools are read-onl
 the key owner's existing user/team permissions. Revoke the key in Settings to disconnect access.
 MCP is disabled by default. Set `MCP_ENABLED=1` to enable the endpoint.
 
+Clients that cannot send a bearer header, such as Claude and ChatGPT custom connectors, can sign
+in with OAuth instead when the instance sets `MCP_OAUTH_ENABLED=1`. See
+[docs/mcp-oauth.md](../../docs/mcp-oauth.md).
+
 ## Local / stdio
 
 ```json
