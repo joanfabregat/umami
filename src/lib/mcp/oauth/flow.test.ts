@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { secret } from '@/lib/crypto';
+import { parseSecureToken } from '@/lib/jwt';
 import { addUser, memoryTables, resetMemoryStore } from '@/test/mcp-oauth-store';
 import {
   AuthorizationError,
@@ -164,6 +166,15 @@ describe('consent', () => {
     const tampered = `${ticket.slice(0, middle)}${ticket[middle] === 'A' ? 'B' : 'A'}${ticket.slice(middle + 1)}`;
     expect(() => readConsentTicket(tampered, USER.id)).toThrow(McpOAuthError);
     expect(() => readConsentTicket(undefined, USER.id)).toThrow(McpOAuthError);
+  });
+
+  test('a ticket cannot be read as a login token', async () => {
+    const clientId = await newClient();
+    const request = await validateAuthorizationRequest(authorizeParams(clientId), RESOURCE);
+    const ticket = createConsentTicket(USER.id, request);
+
+    // checkAuth parses session tokens this way; a ticket must not decrypt there.
+    expect(parseSecureToken(ticket, secret())).toBeNull();
   });
 
   test('approval returns code, state and iss, and stores only the code hash', async () => {

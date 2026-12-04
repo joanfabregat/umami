@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { memoryTables, resetMemoryStore } from '@/test/mcp-oauth-store';
-import { authenticateClient, getClient, registerClient, resolveRedirectUri } from './clients';
+import {
+  authenticateClient,
+  clearClientMetadataFailures,
+  getClient,
+  registerClient,
+  resolveRedirectUri,
+} from './clients';
 import { McpOAuthError } from './errors';
 import { hashCredential } from './tokens';
 
@@ -13,6 +19,7 @@ beforeEach(() => {
   vi.unstubAllEnvs();
   vi.stubEnv('APP_SECRET', 'test-secret');
   resetMemoryStore();
+  clearClientMetadataFailures();
 });
 
 async function expectOAuthError(promise: Promise<unknown>, error: string) {
@@ -128,6 +135,18 @@ describe('client ID metadata documents', () => {
     ['a confidential client', { ...document, token_endpoint_auth_method: 'private_key_jwt' }],
   ])('rejects %s', async (_name, body) => {
     await expectOAuthError(getClient(CIMD_URL, fetchReturning(body)), 'invalid_client');
+  });
+
+  test('remembers a failed lookup instead of fetching again', async () => {
+    const fetchImpl = fetchReturning({}, 404);
+    await expectOAuthError(getClient(CIMD_URL, fetchImpl), 'invalid_client');
+    await expectOAuthError(getClient(CIMD_URL, fetchImpl), 'invalid_client');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  test('stops reading a document larger than 64 KB', async () => {
+    const big = { ...document, client_name: 'x'.repeat(70 * 1024) };
+    await expectOAuthError(getClient(CIMD_URL, fetchReturning(big)), 'invalid_client');
   });
 
   test('rejects HTTP errors and malformed URLs', async () => {

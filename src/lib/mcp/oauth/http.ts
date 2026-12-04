@@ -39,6 +39,12 @@ export function oauthEndpoint(handler: (request: Request) => Promise<Response>) 
   };
 }
 
+/**
+ * Without MCP_OAUTH_BASE_URL the URLs in metadata come from the Host header, so a shared
+ * cache must not store them: one forged Host would be served to everyone.
+ */
 export function metadataResponse(body: unknown) {
-  return oauthJson(body, 200, { 'cache-control': 'public, max-age=300' });
+  const cacheControl = process.env.MCP_OAUTH_BASE_URL ? 'public, max-age=300' : 'private, no-store';
+
+  return oauthJson(body, 200, { 'cache-control': cacheControl });
 }

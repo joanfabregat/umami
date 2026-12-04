@@ -74,6 +74,19 @@ describe('metadata endpoints', () => {
     expect(response.headers.get('access-control-allow-origin')).toBe('*');
     expect(await response.json()).toMatchObject({ resource: `${BASE}/mcp` });
   });
+
+  test('are only shared-cacheable when the base URL is pinned', async () => {
+    const get = () =>
+      authServerMetadata(
+        new Request(`${BASE}/.well-known/oauth-authorization-server`, {
+          headers: { host: 'analytics.example.com' },
+        }),
+      );
+
+    expect((await get()).headers.get('cache-control')).toBe('private, no-store');
+    vi.stubEnv('MCP_OAUTH_BASE_URL', BASE);
+    expect((await get()).headers.get('cache-control')).toBe('public, max-age=300');
+  });
 });
 
 describe('register', () => {

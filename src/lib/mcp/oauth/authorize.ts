@@ -1,4 +1,4 @@
-import { secret, uuid } from '@/lib/crypto';
+import { hash, secret, uuid } from '@/lib/crypto';
 import { createSecureToken, parseSecureToken } from '@/lib/jwt';
 import { getClient, type OAuthClient, resolveRedirectUri } from './clients';
 import {
@@ -130,6 +130,14 @@ interface ConsentTicket {
 }
 
 /**
+ * Tickets use their own key derived from the app secret. Sealed with secret() itself, a
+ * ticket would decrypt as a login token and checkAuth would accept it as a session.
+ */
+function consentTicketKey() {
+  return hash(secret(), CONSENT_TICKET_TYPE);
+}
+
+/**
  * The consent screen gets a short-lived encrypted ticket binding the signed-in user to the
  * validated request. Approving requires the ticket and the same user's session token, so a
  * cross-site request can neither forge nor alter a consent.
@@ -146,12 +154,14 @@ export function createConsentTicket(userId: string, request: AuthorizationReques
     resource: request.resource,
   };
 
-  return createSecureToken(ticket, secret(), { expiresIn: CONSENT_TICKET_TTL_SECONDS });
+  return createSecureToken(ticket, consentTicketKey(), { expiresIn: CONSENT_TICKET_TTL_SECONDS });
 }
 
 export function readConsentTicket(ticket: unknown, userId: string): ConsentTicket {
   const payload =
-    typeof ticket === 'string' ? (parseSecureToken(ticket, secret()) as ConsentTicket) : null;
+    typeof ticket === 'string'
+      ? (parseSecureToken(ticket, consentTicketKey()) as ConsentTicket | null)
+      : null;
 
   if (!payload || payload.type !== CONSENT_TICKET_TYPE || payload.userId !== userId) {
     throw new McpOAuthError(

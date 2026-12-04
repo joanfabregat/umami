@@ -29,7 +29,9 @@ function withoutLoopbackPort(value: string) {
 /** Whether `requested` matches the registered or allowlisted `pattern` exactly. */
 export function matchesRedirectUri(pattern: string, requested: string) {
   if (pattern.includes('*')) {
-    const source = pattern.split('*').map(escapeRegExp).join('[A-Za-z0-9._~-]+');
+    // One path segment, never a dot segment: `.` or `..` would resolve outside the pattern.
+    const segment = '(?!\\.\\.?(?:[/?]|$))[A-Za-z0-9._~-]+';
+    const source = pattern.split('*').map(escapeRegExp).join(segment);
 
     return new RegExp(`^${source}$`).test(requested);
   }
@@ -64,6 +66,12 @@ export function isRedirectUriAllowed(uri: string, allowlist = getRedirectUriAllo
   }
 
   if (url.protocol !== 'https:' && !isLoopback(url)) {
+    return false;
+  }
+
+  // Reject dot segments, raw or percent-encoded: the browser would resolve them to another path.
+  const path = uri.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, '').split(/[?#]/)[0];
+  if (path.split('/').some(part => /^(?:\.|%2e){1,2}$/i.test(part))) {
     return false;
   }
 

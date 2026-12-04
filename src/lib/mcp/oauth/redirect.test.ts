@@ -18,6 +18,9 @@ describe('matchesRedirectUri', () => {
     expect(matchesRedirectUri(pattern, 'https://chatgpt.com/connector/oauth/a/b')).toBe(false);
     expect(matchesRedirectUri(pattern, 'https://chatgpt.com/connector/oauth/a?x=1')).toBe(false);
     expect(matchesRedirectUri(pattern, 'https://chatgpt.com.evil/connector/oauth/a')).toBe(false);
+    expect(matchesRedirectUri(pattern, 'https://chatgpt.com/connector/oauth/..')).toBe(false);
+    expect(matchesRedirectUri(pattern, 'https://chatgpt.com/connector/oauth/.')).toBe(false);
+    expect(matchesRedirectUri(pattern, 'https://chatgpt.com/connector/oauth/..x')).toBe(true);
   });
 
   test('loopback redirect URIs ignore the port (RFC 8252)', () => {
@@ -51,6 +54,17 @@ describe('isRedirectUriAllowed', () => {
     ];
     for (const uri of allowlist) {
       expect(isRedirectUriAllowed(uri, allowlist)).toBe(false);
+    }
+  });
+
+  test('rejects dot segments, raw or percent-encoded, even if allowlisted', () => {
+    for (const uri of [
+      'https://chatgpt.com/connector/oauth/..',
+      'https://a.example/x/../cb',
+      'https://a.example/x/%2e%2E/cb',
+      'https://a.example/./cb',
+    ]) {
+      expect(isRedirectUriAllowed(uri, [uri, 'https://chatgpt.com/connector/oauth/*'])).toBe(false);
     }
   });
 

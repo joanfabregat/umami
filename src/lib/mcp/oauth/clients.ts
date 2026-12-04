@@ -199,6 +199,53 @@ const clientMetadataDocumentSchema = z.object({
   token_endpoint_auth_method: z.string().default('none'),
 });
 
+/** Reads a response body, giving up as soon as it passes `limit` bytes. */
+async function readCapped(response: Response, limit: number) {
+  const tooLarge = () =>
+    new McpOAuthError('invalid_client', 'Client ID metadata document is too large.');
+
+  if (Number(response.headers.get('content-length')) > limit) {
+    throw tooLarge();
+  }
+
+  if (!response.body) {
+    return '';
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+
+  for (;;) {
+    const { done, value } = await reader.read();
+
+    if (done) {
+      break;
+    }
+
+    size += value.byteLength;
+
+    if (size > limit) {
+      await reader.cancel().catch(() => undefined);
+      throw tooLarge();
+    }
+
+    chunks.push(value);
+  }
+
+  return new TextDecoder().decode(Buffer.concat(chunks));
+}
+
+/** Failed metadata lookups, so an unknown client_id cannot trigger a fetch per request. */
+const failedMetadataLookups = new Map<string, { error: McpOAuthError; until: number }>();
+const FAILED_LOOKUP_TTL_MS = 60_000;
+const FAILED_LOOKUP_MAX = 1000;
+
+/** For tests. */
+export function clearClientMetadataFailures() {
+  failedMetadataLookups.clear();
+}
+
 async function fetchClientMetadataDocument(clientId: string, fetchImpl: typeof fetch) {
   let response: Response;
 
@@ -219,11 +266,7 @@ async function fetchClientMetadataDocument(clientId: string, fetchImpl: typeof f
     );
   }
 
-  const text = await response.text();
-
-  if (text.length > MAX_METADATA_BYTES) {
-    throw new McpOAuthError('invalid_client', 'Client ID metadata document is too large.');
-  }
+  const text = await readCapped(response, MAX_METADATA_BYTES);
 
   let json: unknown;
 
@@ -270,7 +313,26 @@ async function resolveMetadataDocumentClient(clientId: string, fetchImpl: typeof
     return toClient(cached);
   }
 
-  const document = await fetchClientMetadataDocument(clientId, fetchImpl);
+  const failed = failedMetadataLookups.get(clientId);
+
+  if (failed && failed.until > Date.now()) {
+    throw failed.error;
+  }
+
+  let document: Awaited<ReturnType<typeof fetchClientMetadataDocument>>;
+
+  try {
+    document = await fetchClientMetadataDocument(clientId, fetchImpl);
+    failedMetadataLookups.delete(clientId);
+  } catch (error) {
+    if (error instanceof McpOAuthError) {
+      if (failedMetadataLookups.size >= FAILED_LOOKUP_MAX) {
+        failedMetadataLookups.clear();
+      }
+      failedMetadataLookups.set(clientId, { error, until: Date.now() + FAILED_LOOKUP_TTL_MS });
+    }
+    throw error;
+  }
 
   const row = await upsertClientByClientId(clientId, {
     id: cached?.id ?? uuid(),

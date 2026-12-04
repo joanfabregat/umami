@@ -44,10 +44,10 @@ Revoking an app deletes all of its tokens immediately.
 | Variable | Default | Description |
 | --- | --- | --- |
 | `MCP_OAUTH_ENABLED` | off | `1` turns OAuth on. Needs `MCP_ENABLED=1`. Every OAuth URL returns 404 while it is off. |
-| `MCP_OAUTH_BASE_URL` | from the request | Public URL of this instance, e.g. `https://analytics.example.com`. Used as the OAuth issuer and to build the `/mcp` resource URL. Set it in production so that `Host` and `X-Forwarded-*` headers cannot change them. Include `BASE_PATH` if you use one. |
+| `MCP_OAUTH_BASE_URL` | from the request | Public URL of this instance, e.g. `https://analytics.example.com`. Used as the OAuth issuer and to build the `/mcp` resource URL. Set it in production so that `Host` and `X-Forwarded-*` headers cannot change them. Metadata responses are marked `public, max-age=300` only when it is set, and `private, no-store` otherwise. Include `BASE_PATH` if you use one. |
 | `MCP_OAUTH_REDIRECT_URIS` | Claude and ChatGPT callbacks (below) | Comma- or space-separated redirect URIs that clients may use. Setting it replaces the defaults. `*` matches one path segment. Loopback entries (`http://localhost/…`, `http://127.0.0.1/…`) match any port. Other URIs must be `https`. |
 | `MCP_OAUTH_CLIENT_METADATA_HOSTS` | `claude.ai chatgpt.com` | Hosts whose client ID metadata documents Umami may fetch. Set it to an empty value to turn CIMD off. Umami only fetches from these hosts, to prevent server-side request forgery. |
-| `MCP_OAUTH_DYNAMIC_REGISTRATION` | on | `0` turns off dynamic client registration (`/oauth/register`). |
+| `MCP_OAUTH_DYNAMIC_REGISTRATION` | on | `0` turns off dynamic client registration (`/oauth/register`). Clients that use a client ID metadata document (Claude publishes one) are not affected. Client names from dynamic registration are whatever the client sends; names from metadata documents come from an allowlisted host. |
 
 Default redirect URIs:
 
