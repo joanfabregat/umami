@@ -49,10 +49,9 @@ async function rpc(client: ApiClient, method: string, params: Record<string, unk
 }
 
 test.describe('MCP API-key authentication', () => {
-  test('rejects anonymous, invalid-key and browser-session callers without OAuth discovery', async ({
-    api,
-    tokens,
-  }) => {
+  test('rejects anonymous, invalid-key and browser-session callers', async ({ api, tokens }) => {
+    // OAuth discovery is only advertised with MCP_OAUTH_ENABLED=1 (see mcp-oauth.spec.ts).
+    const oauth = (await api.get('/.well-known/oauth-protected-resource/mcp')).status === 200;
     for (const client of [api, api.bearer('umami_invalid'), api.bearer(tokens.admin)]) {
       const response = await client.with(headers).post('/mcp', {
         jsonrpc: '2.0',
@@ -62,7 +61,7 @@ test.describe('MCP API-key authentication', () => {
       });
       expect(response.status).toBe(401);
       expect(response.headers['www-authenticate']).toContain('Bearer realm="Umami MCP"');
-      expect(response.headers['www-authenticate']).not.toContain('resource_metadata');
+      expect(response.headers['www-authenticate'].includes('resource_metadata')).toBe(oauth);
     }
   });
 

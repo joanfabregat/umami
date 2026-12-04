@@ -19,6 +19,8 @@ import {
 } from '@/lib/constants';
 import { createAuthKey, hash, secret } from '@/lib/crypto';
 import { createSecureToken, parseSecureToken, parseToken } from '@/lib/jwt';
+import { checkMcpOAuthAuth } from '@/lib/mcp/oauth/dispatch-auth';
+import { isMcpOAuthAccessToken } from '@/lib/mcp/oauth/tokens';
 import { hasDefaultPassword } from '@/lib/password';
 import prisma from '@/lib/prisma';
 import redis from '@/lib/redis';
@@ -79,6 +81,10 @@ export async function checkAuth(request: Request) {
 
   if (isApiKeyEnabled() && isApiKey(token)) {
     return checkApiKeyAuth(request, token);
+  }
+
+  if (isMcpOAuthAccessToken(token)) {
+    return checkMcpOAuthAuth(request, token);
   }
 
   const payload = parseSecureToken(token, secret());

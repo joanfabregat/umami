@@ -4,6 +4,7 @@ export type Config = {
   cloudMode: boolean;
   faviconUrl?: string;
   linksUrl?: string;
+  mcpOAuthEnabled: boolean;
   pixelsUrl?: string;
   privateMode: boolean;
   sessionDeletionEnabled: boolean;
@@ -21,6 +22,7 @@ export function getConfig(): Config {
     cloudMode: !!process.env.CLOUD_MODE,
     faviconUrl: process.env.FAVICON_URL,
     linksUrl: process.env.LINKS_URL,
+    mcpOAuthEnabled: process.env.MCP_ENABLED === '1' && process.env.MCP_OAUTH_ENABLED === '1',
     pixelsUrl: process.env.PIXELS_URL,
     privateMode: !!process.env.PRIVATE_MODE,
     sessionDeletionEnabled: isRelationalOnly(),

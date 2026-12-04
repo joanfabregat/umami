@@ -6,6 +6,7 @@ import { uuid } from '@/lib/crypto';
 import { getBaseUrl } from '@/lib/get-base-url';
 import { authenticateMcpRequest, mcpAuthErrorResponse } from '@/lib/mcp/auth';
 import { createInProcessFetch } from '@/lib/mcp/dispatch';
+import { createDispatchProof, MCP_DISPATCH_PROOF_HEADER } from '@/lib/mcp/oauth/tokens';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,6 +16,28 @@ const logger: McpLogger = {
   info: event => log('%j', event),
   error: event => log('%j', event),
 };
+
+/**
+ * OAuth access tokens are only accepted by the API for calls dispatched from here (see
+ * checkMcpOAuthAuth). Mark those calls with a proof bound to the token.
+ */
+function withDispatchProof(
+  fetch: ReturnType<typeof createInProcessFetch>,
+  authInfo: { token: string; extra?: Record<string, unknown> },
+): ReturnType<typeof createInProcessFetch> {
+  if (authInfo.extra?.authType !== 'oauth') {
+    return fetch;
+  }
+
+  const proof = createDispatchProof(authInfo.token);
+
+  return (input, init = {}) => {
+    const headers = new Headers(init.headers);
+    headers.set(MCP_DISPATCH_PROOF_HEADER, proof);
+
+    return fetch(input, { ...init, headers });
+  };
+}
 
 /**
  * Remote MCP endpoint (Streamable HTTP, protocol revision 2026-07-28, stateless).
@@ -35,7 +58,7 @@ const handler = createUmamiMcpHttpHandler({
     return new UmamiClient({
       baseUrl: `${baseUrl}${basePath}/api`,
       token: authInfo.token,
-      fetch: createInProcessFetch(),
+      fetch: withDispatchProof(createInProcessFetch(), authInfo),
     }) as unknown as Awaited<ReturnType<CreateUmamiMcpHttpHandlerOptions['createClient']>>;
   },
 });

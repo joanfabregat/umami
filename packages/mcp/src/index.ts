@@ -1,4 +1,13 @@
-export type { AuthInfo, McpRequestContext } from '@modelcontextprotocol/server';
+export type {
+  AuthInfo,
+  McpRequestContext,
+  OAuthClientMetadata,
+  OAuthMetadata,
+  OAuthProtectedResourceMetadata,
+  OAuthTokens,
+} from '@modelcontextprotocol/server';
+// OAuth helpers for hosts that act as the MCP authorization server.
+export { buildOAuthProtectedResourceMetadata } from '@modelcontextprotocol/server';
 export { type CreateUmamiMcpHttpHandlerOptions, createUmamiMcpHttpHandler } from './http';
 export { describeError, McpToolError, type McpToolErrorCode } from './lib/errors';
 export { type McpLogEvent, type McpLogger, silentLogger, stderrLogger } from './lib/logger';

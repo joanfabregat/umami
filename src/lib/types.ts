@@ -12,7 +12,7 @@ export type Role = ObjectValues<typeof ROLES>;
 export type DynamicDataType = ObjectValues<typeof DATA_TYPE>;
 export type Operator = (typeof OPERATORS)[keyof typeof OPERATORS];
 
-export type AuthType = 'session' | 'api-key' | 'share';
+export type AuthType = 'session' | 'api-key' | 'share' | 'oauth';
 
 export interface Auth {
   user?: {

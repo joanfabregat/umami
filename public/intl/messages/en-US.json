@@ -457,7 +457,9 @@
     "never": "Never",
     "copy": "Copy",
     "authorize": "Authorize",
-    "deny": "Deny"
+    "deny": "Deny",
+    "authorized-apps": "Authorized apps",
+    "revoke": "Revoke"
   },
   "message": {
     "action-confirmation": "Type {confirmation} in the box below to confirm.",
@@ -546,7 +548,13 @@
     "two-factor-locked-message": "Too many failed attempts. Try again at {time}.",
     "two-factor-active-description": "Your account is protected with two-factor authentication. Each login requires a code from your authenticator app.",
     "api-key-created": "Copy your API key now. You won't be able to see it again.",
-    "no-api-keys": "You have not created any API keys."
+    "no-api-keys": "You have not created any API keys.",
+    "no-authorized-apps": "No apps are authorized to access your account.",
+    "oauth-consent": "{client} wants to access your Umami account, {username}.",
+    "oauth-consent-details": "It will be able to read the websites and analytics data you can see, through Umami's read-only MCP tools. You can revoke access at any time under Settings, Authorized apps.",
+    "oauth-redirect-notice": "You will be sent back to {host}.",
+    "oauth-loopback-warning": "This app redirects to a program on your own computer ({host}). Only continue if you started this connection yourself.",
+    "oauth-request-invalid": "This authorization request cannot be completed."
   },
   "errorTracking": {
     "title": "Errors",

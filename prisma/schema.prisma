@@ -582,3 +582,69 @@ model ErrorRateLimit {
 
   @@map("error_rate_limit")
 }
+
+// OAuth 2.1 authorization for the embedded MCP endpoint (MCP_OAUTH_ENABLED).
+// Only hashes of codes, tokens and client secrets are stored.
+model McpOAuthClient {
+  id                      String    @id @map("mcp_oauth_client_id") @db.Uuid
+  clientId                String    @unique @map("client_id") @db.VarChar(500)
+  clientSecretHash        String?   @map("client_secret_hash") @db.VarChar(128)
+  clientName              String    @map("client_name") @db.VarChar(255)
+  clientUri               String?   @map("client_uri") @db.VarChar(2048)
+  redirectUris            Json      @map("redirect_uris")
+  tokenEndpointAuthMethod String    @map("token_endpoint_auth_method") @db.VarChar(50)
+  metadata                Json
+  createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime? @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([createdAt])
+  @@map("mcp_oauth_client")
+}
+
+model McpOAuthGrant {
+  id         String    @id @map("mcp_oauth_grant_id") @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  clientId   String    @map("mcp_oauth_client_id") @db.Uuid
+  scope      String    @db.VarChar(255)
+  resource   String    @db.VarChar(2048)
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([userId, clientId])
+  @@index([clientId])
+  @@map("mcp_oauth_grant")
+}
+
+model McpOAuthCode {
+  id            String    @id @map("mcp_oauth_code_id") @db.Uuid
+  codeHash      String    @unique @map("code_hash") @db.VarChar(128)
+  grantId       String    @map("mcp_oauth_grant_id") @db.Uuid
+  redirectUri   String    @map("redirect_uri") @db.VarChar(2048)
+  codeChallenge String    @map("code_challenge") @db.VarChar(128)
+  scope         String    @db.VarChar(255)
+  resource      String    @db.VarChar(2048)
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt        DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([grantId])
+  @@map("mcp_oauth_code")
+}
+
+model McpOAuthToken {
+  id        String    @id @map("mcp_oauth_token_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.VarChar(128)
+  type      String    @db.VarChar(10)
+  grantId   String    @map("mcp_oauth_grant_id") @db.Uuid
+  familyId  String    @map("family_id") @db.Uuid
+  scope     String    @db.VarChar(255)
+  resource  String    @db.VarChar(2048)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([grantId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("mcp_oauth_token")
+}
