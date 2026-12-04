@@ -1,0 +1,116 @@
+# Fork-only workflow for the mcp-oauth branch: tests the branch, then publishes its Docker
+# image to GHCR tagged with the commit SHA (never `latest`). Not part of the upstream change.
+name: MCP OAuth build
+
+on:
+  push:
+    branches: [mcp-oauth]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcp-oauth-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_SECRET: "test-app-secret-not-for-production"
+  DATABASE_URL: "postgresql://user:pass@localhost:5432/dummy"
+  SKIP_DB_CHECK: 1
+
+jobs:
+  test:
+    name: Lint, unit tests and build
+    if: github.repository == 'joanfabregat/umami'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.3.4
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint:i18n
+      - run: pnpm openapi:generate
+      - run: pnpm openapi:check --explicit
+      - run: pnpm check:api:client
+      - run: pnpm build:packages
+      - run: pnpm test
+      - run: pnpm test:packages
+      - run: pnpm build
+
+  api:
+    name: API and MCP OAuth end-to-end tests
+    if: github.repository == 'joanfabregat/umami'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.3.4
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: docker/setup-buildx-action@v3
+      - name: Build test image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: umami-test:local
+          build-args: SKIP_BUILD_GEO=1
+          cache-from: type=gha,scope=test
+          cache-to: type=gha,mode=max,scope=test,ignore-error=true
+      # MCP specs against the real image with OAuth enabled: API-key auth (mcp.spec.ts) and the
+      # full OAuth flow (mcp-oauth.spec.ts). The rest of the API suite is not run here; three of
+      # its specs (event-data, revenue) already fail on upstream v3.5.1.
+      - name: Run MCP API specs
+        run: pnpm test:api --no-build --coverage-report -- tests/api/mcp.spec.ts tests/api/mcp-oauth.spec.ts
+        env:
+          MCP_OAUTH_ENABLED: "1"
+          UMAMI_TEST_IMAGE: umami-test:local
+
+  image:
+    name: Publish image
+    needs: [test, api]
+    if: github.repository == 'joanfabregat/umami'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          # Add linux/arm64 here if the image must run on ARM (built under QEMU, much slower).
+          platforms: linux/amd64
+          push: true
+          tags: ghcr.io/${{ github.repository }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=release
+          cache-to: type=gha,mode=max,scope=release,ignore-error=true
